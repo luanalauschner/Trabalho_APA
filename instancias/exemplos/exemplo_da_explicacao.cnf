@@ -1,0 +1,6 @@
+c Exemplo usado no arquivo EXPLICACAO.md
+c (x1 OU nao x2 OU x3) E (nao x1 OU x2 OU x3) E (nao x1 OU nao x2 OU nao x3)
+p cnf 3 3
+1 -2 3 0
+-1 2 3 0
+-1 -2 -3 0

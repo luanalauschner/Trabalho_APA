@@ -1,0 +1,11 @@
+c Formula INSATISFATIVEL garantida: as 8 clausulas possiveis sobre x1, x2, x3.
+c Cada atribuicao das 3 variaveis torna falsa exatamente uma dessas clausulas.
+p cnf 3 8
+1 2 3 0
+1 2 -3 0
+1 -2 3 0
+1 -2 -3 0
+-1 2 3 0
+-1 2 -3 0
+-1 -2 3 0
+-1 -2 -3 0
