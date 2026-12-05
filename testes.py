@@ -12,7 +12,9 @@ Para CADA fórmula φ, executa o protocolo:
   6. Volta: se I tem solução, volta(solução do resolvedor) precisa satisfazer φ, conferido
      pelo AVALIADOR INDEPENDENTE avaliarFormula (que não usa nada da redução).
 
-Também roda algumas checagens do próprio verificar (ele precisa REJEITAR soluções erradas).
+Também roda algumas checagens do próprio verificar: pela definição de algoritmo de verificação
+do Cormen (seção 34.2), nenhum certificado errado pode enganá-lo.
+E confere que a instância gerada tem o tamanho previsto (u = 2n, n + m conjuntos, k = n).
 
 Como rodar:
     python testes.py                         # 20 fórmulas aleatórias + exemplos fixos
@@ -83,6 +85,10 @@ def checagensDoVerificador() -> list[str]:
         ([0, 1, 2], False, "passa do orçamento k=2"),
         ([0, 7], False, "elemento fora do universo"),
         ([0, True], False, "elemento que não é inteiro"),
+        ((2, 0), True,  "tupla também é aceita"),
+        ([0, 0, 2], False, "elemento repetido (tamanho disfarçado acima de k)"),
+        ("02", False,   "texto não é um conjunto de elementos"),
+        (list(range(10**6)), False, "certificado gigante: rejeitado antes de ser percorrido"),
     ]
     for solucao, esperado, descricao in casos:
         if verificar(instancia, solucao) != esperado:
@@ -92,8 +98,10 @@ def checagensDoVerificador() -> list[str]:
 
 def testarFormula(caminho: str) -> dict:
     """Aplica os passos 1 a 6 a uma fórmula e devolve um dicionário com os resultados."""
-    n, clausulas = carregarInstancia(caminho)
-    r = {"arquivo": os.path.relpath(caminho, PASTA), "n": n, "m": len(clausulas)}
+    # estrito=False: aceita também a definição de 3-CNF do Cormen (três literais distintos).
+    # As fórmulas aleatórias já seguem a convenção mais rígida do enunciado.
+    n, clausulas = carregarInstancia(caminho, estrito=False)
+    r = {"arquivo": os.path.relpath(caminho, PASTA).replace(os.sep, "/"), "n": n, "m": len(clausulas)}
 
     # Passo 1: oráculo de satisfatibilidade
     t0 = time.perf_counter()
@@ -107,6 +115,11 @@ def testarFormula(caminho: str) -> dict:
     r["tempo_reducao_s"] = time.perf_counter() - t0
     u, familia, k = instancia
     r["u"], r["conjuntos"], r["k"] = u, len(familia), k
+    # Checagem do tamanho da saída (Cormen, seção 34.1: tempo polinomial se mede pelo
+    # tamanho da codificação). A instância gerada deve ter exatamente u = 2n elementos,
+    # n + m conjuntos, 2n + 3m números listados e k = n, ou seja, tamanho linear na entrada.
+    r["tamanho_ok"] = (u == 2 * n and len(familia) == n + len(clausulas) and k == n
+                       and sum(len(s) for s in familia) == 2 * n + 3 * len(clausulas))
 
     # Passo 3: resolver o Hitting Set de forma exata (busca própria) e, se houver, CP-SAT
     t0 = time.perf_counter()
@@ -146,7 +159,8 @@ def testarFormula(caminho: str) -> dict:
     else:
         r["volta_ok"] = "n/a"                    # instância "não": não há solução para traduzir
 
-    r["passou"] = (r["equivalencia_ok"] is True
+    r["passou"] = (r["tamanho_ok"] is True
+                   and r["equivalencia_ok"] is True
                    and r["ida_ok"] in (True, "n/a")
                    and r["volta_ok"] in (True, "n/a"))
     return r
@@ -186,13 +200,13 @@ def main() -> int:
         caminhos = exemplos + gerarConjuntoAleatorio(argumentos.quantidade, argumentos.semente)
 
     resultados = []
-    cabecalho = f"{'arquivo':<52} {'n':>3} {'m':>3} {'u':>3} {'|F|':>4} {'k':>3}  {'φ SAT?':>6} {'HS sim?':>7} {'CP-SAT':>6}  {'equiv':>5} {'ida':>4} {'volta':>5}  {'t HS (s)':>8}"
+    cabecalho = f"{'arquivo':<52} {'n':>3} {'m':>3} {'u':>3} {'|F|':>4} {'k':>3} {'tam':>3}  {'φ SAT?':>6} {'HS sim?':>7} {'CP-SAT':>6}  {'equiv':>5} {'ida':>4} {'volta':>5}  {'t HS (s)':>8}"
     print(cabecalho)
     print("-" * len(cabecalho))
     for caminho in caminhos:
         r = testarFormula(caminho)
         resultados.append(r)
-        print(f"{r['arquivo']:<52} {r['n']:>3} {r['m']:>3} {r['u']:>3} {r['conjuntos']:>4} {r['k']:>3}  "
+        print(f"{r['arquivo']:<52} {r['n']:>3} {r['m']:>3} {r['u']:>3} {r['conjuntos']:>4} {r['k']:>3} {simNao(r['tamanho_ok']):>3}  "
               f"{simNao(r['phi_satisfativel']):>6} {simNao(r['hs_sim']):>7} {simNao(r['cpsat_sim']):>6}  "
               f"{simNao(r['equivalencia_ok']):>5} {simNao(r['ida_ok']):>4} {simNao(r['volta_ok']):>5}  "
               f"{r['tempo_hitting_set_s']:>8.4f}")
@@ -207,10 +221,10 @@ def main() -> int:
         escritor.writerows(resultados)
     with open(os.path.join(pasta_resultados, "resultados.md"), "w", encoding="utf-8") as f:
         f.write("# Resultados do harness de testes\n\n")
-        f.write("| arquivo | n | m | u | conjuntos | k | φ satisfatível? | Hitting Set sim? | CP-SAT sim? | equivalência | ida | volta | tempo Hitting Set (s) |\n")
-        f.write("|---|---|---|---|---|---|---|---|---|---|---|---|---|\n")
+        f.write("| arquivo | n | m | u | conjuntos | k | tamanho ok? | φ satisfatível? | Hitting Set sim? | CP-SAT sim? | equivalência | ida | volta | tempo Hitting Set (s) |\n")
+        f.write("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n")
         for r in resultados:
-            f.write(f"| {r['arquivo']} | {r['n']} | {r['m']} | {r['u']} | {r['conjuntos']} | {r['k']} | "
+            f.write(f"| {r['arquivo']} | {r['n']} | {r['m']} | {r['u']} | {r['conjuntos']} | {r['k']} | {simNao(r['tamanho_ok'])} | "
                     f"{simNao(r['phi_satisfativel'])} | {simNao(r['hs_sim'])} | {simNao(r['cpsat_sim'])} | "
                     f"{simNao(r['equivalencia_ok'])} | {simNao(r['ida_ok'])} | {simNao(r['volta_ok'])} | "
                     f"{r['tempo_hitting_set_s']:.4f} |\n")

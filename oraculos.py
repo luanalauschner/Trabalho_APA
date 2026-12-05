@@ -9,7 +9,8 @@ parte da redução; eles servem de "juízes" independentes:
      uma busca com retrocesso (algoritmo DPLL simplificado) escrita aqui mesmo.
 
   2) resolverHittingSet(instancia):  resolve o Hitting Set de forma exata com uma BUSCA
-     PRÓPRIA COM PODA (ramificação e poda), escrita pela dupla.
+     PRÓPRIA COM PODA (ramificação e poda), escrita pela dupla. Antes da busca, tenta
+     decidir rápido com o algoritmo guloso do Cormen (seção 35.3), sem mudar a resposta.
      IMPORTANTE: esse resolvedor é genérico. Ele NÃO sabe que a instância veio de uma
      fórmula; trata a entrada como um Hitting Set qualquer. Por isso a comparação
      "o resolvedor do alvo diz sim  <=>  a fórmula é satisfatível" é um teste honesto.
@@ -93,10 +94,58 @@ def _dpll(n: int, clausulas: list[list[int]]):
 # ========================================================================================
 # 2) Oráculo de Hitting Set: busca própria com poda (ramificação e poda)
 # ========================================================================================
+def hittingSetGuloso(instancia) -> list[int] | None:
+    """Algoritmo guloso: versão "dual" do GREEDY-SET-COVER do Cormen (seção 35.3).
+
+    Dualidade: Hitting Set é o problema de cobertura por conjuntos com os papéis trocados.
+    Cada ELEMENTO e "cobre" os conjuntos da família que o contêm; escolher H que acerte
+    todos os conjuntos é o mesmo que escolher elementos cujos "conjuntos cobertos" juntos
+    cubram a família inteira.
+
+    Tradução direta do pseudocódigo do livro:
+        enquanto houver conjunto não acertado:
+            escolha o elemento que acerta MAIS conjuntos ainda não acertados   (linha 4)
+            marque esses conjuntos como acertados                              (linha 5)
+            coloque o elemento em H                                            (linha 6)
+
+    Roda em tempo polinomial, mas NÃO é exato: pode devolver H maior que o mínimo.
+    Devolve None se algum conjunto da família for vazio (aí nada o acerta).
+    """
+    u, familia, k = instancia
+    if any(len(s) == 0 for s in familia):
+        return None
+    contem = [[] for _ in range(u)]            # contem[e] = índices dos conjuntos que têm e
+    for indice, s in enumerate(familia):
+        for e in set(s):
+            contem[e].append(indice)
+    nao_acertados = set(range(len(familia)))
+    H = []
+    while nao_acertados:
+        melhor = max(range(u), key=lambda e: sum(1 for i in contem[e] if i in nao_acertados))
+        nao_acertados.difference_update(contem[melhor])
+        H.append(melhor)
+    return H
+
+
+def numeroHarmonico(d: int) -> float:
+    """H(d) = 1 + 1/2 + ... + 1/d (com H(0) = 0), como na seção 35.3 do Cormen."""
+    return sum(1.0 / i for i in range(1, d + 1))
+
+
 def resolverHittingSet(instancia):
     """Devolve uma lista H com |H| ≤ k que acerta todos os conjuntos, ou None se não existir.
 
-    ALGORITMO (árvore de busca limitada, técnica clássica para Hitting Set com conjuntos
+    ETAPA 0 — TENTATIVA GULOSA (Cormen, seção 35.3, Teorema 35.4):
+      Rodamos hittingSetGuloso antes da busca exata. Ela pode decidir o problema sozinha:
+      * Se o guloso achou H com |H| ≤ k, a resposta é "sim" (e H é a prova). Fim.
+      * O Teorema 35.4 garante que o guloso nunca passa de H(d) vezes o tamanho ótimo,
+        em que d é o maior número de conjuntos que um único elemento acerta (na versão
+        dual, é o tamanho do maior "conjunto" da cobertura). Logo, ótimo ≥ |guloso| / H(d).
+        Se |guloso| / H(d) > k, nenhum H de tamanho ≤ k existe: a resposta é "não".
+      * Nos outros casos, o guloso não decide e partimos para a busca exata abaixo.
+      Essa etapa nunca muda a resposta; ela só economiza tempo quando consegue decidir.
+
+    ALGORITMO EXATO (árvore de busca limitada, técnica clássica para Hitting Set com conjuntos
     pequenos; ver Cygan et al., "Parameterized Algorithms", capítulo 3):
       * Se todos os conjuntos já foram acertados -> achamos uma solução.
       * Se o orçamento acabou (k = 0) e ainda há conjunto não acertado -> beco sem saída.
@@ -114,6 +163,14 @@ def resolverHittingSet(instancia):
     conjuntos = [frozenset(s) for s in familia]
     if any(len(s) == 0 for s in conjuntos):
         return None                            # conjunto vazio nunca pode ser acertado
+
+    # Etapa 0: tentativa gulosa (ver docstring)
+    guloso = hittingSetGuloso(instancia)
+    if len(guloso) <= k:
+        return sorted(guloso)
+    frequencia_maxima = max((sum(1 for s in conjuntos if e in s) for e in range(u)), default=0)
+    if len(guloso) > numeroHarmonico(frequencia_maxima) * k + 1e-9:
+        return None
 
     def cota_inferior(nao_acertados):
         """Conta, de forma gulosa, conjuntos não acertados disjuntos entre si."""

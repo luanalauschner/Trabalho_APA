@@ -22,9 +22,9 @@ Dada uma fórmula φ em 3-CNF (forma normal conjuntiva com três literais por cl
 
 | Função | Arquivo | O que faz |
 |---|---|---|
-| `carregarInstancia(arquivo)` (também `carregarInstância`) | `sat3.py` | Lê uma fórmula 3-SAT em formato DIMACS CNF e devolve `(n, clausulas)` |
+| `carregarInstancia(arquivo, estrito=True)` (também `carregarInstância`) | `sat3.py` | Lê uma fórmula 3-SAT em formato DIMACS CNF e devolve `(n, clausulas)`; `estrito=False` aceita a definição de 3-CNF do Cormen |
 | `reduzir(instancia)` | `hitting_set.py` | Devolve `(u, familia, k)` no formato do Anexo A |
-| `verificar(instancia, solucao)` | `hitting_set.py` | Verificador polinomial do Hitting Set |
+| `verificar(instancia, solucao)` | `hitting_set.py` | Verificador polinomial do Hitting Set (rejeita certificados grandes demais antes de lê-los) |
 | `ida(n, clausulas, instancia, atribuicao)` | `hitting_set.py` | Atribuição que satisfaz φ → solução do Hitting Set |
 | `volta(n, clausulas, instancia, solucao)` | `hitting_set.py` | Qualquer solução do Hitting Set → atribuição que satisfaz φ |
 | `avaliarFormula(n, clausulas, atribuicao)` | `sat3.py` | Avaliador independente da fórmula (passo 6 da validação) |
@@ -52,9 +52,11 @@ Sem a PySAT, o oráculo de satisfatibilidade usa uma busca DPLL própria; sem o 
 
 ## Protocolo de validação (seção 4.2 do enunciado)
 
-Para cada fórmula: (1) classifica φ com PySAT; (2) reduz; (3) resolve o Hitting Set de forma exata com busca própria com poda e com OR-Tools CP-SAT; (4) confere que o alvo diz "sim" se e somente se φ é satisfatível; (5) confere que `verificar` aceita `ida(atribuição)`; (6) confere que `volta(solução)` satisfaz φ segundo o avaliador independente, para cada solução encontrada.
+Para cada fórmula: (1) classifica φ com PySAT; (2) reduz; (3) resolve o Hitting Set de forma exata com busca própria com poda (precedida do algoritmo guloso de cobertura do Cormen, seção 35.3) e com OR-Tools CP-SAT; (4) confere que o alvo diz "sim" se e somente se φ é satisfatível; (5) confere que `verificar` aceita `ida(atribuição)`; (6) confere que `volta(solução)` satisfaz φ segundo o avaliador independente, para cada solução encontrada.
 
-Última execução (semente 2026): **22 fórmulas, 15 satisfatíveis e 7 insatisfatíveis, 22/22 aprovadas**. A tabela completa fica em `resultados/resultados.md`.
+O harness também confere o tamanho da instância gerada (u = 2n, n + m conjuntos, k = n).
+
+Última execução (semente 2026): **23 fórmulas (incluindo o exemplo de 3-CNF do Cormen), 16 satisfatíveis e 7 insatisfatíveis, 23/23 aprovadas**. A tabela completa fica em `resultados/resultados.md`.
 
 ## Estrutura
 
@@ -71,4 +73,4 @@ EXPLICACAO.md      explicação completa da matéria e do código, com referênc
 
 ## Referências principais
 
-Karp (1972), "Reducibility among Combinatorial Problems"; Garey e Johnson (1979), *Computers and Intractability*; Cormen e outros, *Introduction to Algorithms*, capítulo 34; Sipser, *Introdução à Teoria da Computação*, capítulo 7; Kleinberg e Tardos, *Algorithm Design*, capítulo 8. A lista completa, com links para notas de aula, está no final de [EXPLICACAO.md](EXPLICACAO.md).
+Karp (1972), "Reducibility among Combinatorial Problems"; Garey e Johnson (1979), *Computers and Intractability*; Cormen e outros, *Introduction to Algorithms*, 3ª edição, capítulo 34 e seção 35.3 (a seção 13 de EXPLICACAO.md liga cada parte do trabalho ao livro); Sipser, *Introdução à Teoria da Computação*, capítulo 7; Kleinberg e Tardos, *Algorithm Design*, capítulo 8. A lista completa, com links para notas de aula, está no final de [EXPLICACAO.md](EXPLICACAO.md).

@@ -45,6 +45,14 @@ Tamanho da instância gerada: u = 2n elementos, n + m conjuntos, 2n + 3m element
 Tudo isso é calculado com um laço sobre as variáveis e outro sobre as cláusulas, ou seja,
 em tempo O(n + m): a redução é polinomial (na verdade, linear).
 
+Observação (definição de 3-CNF do Cormen, seção 34.4): o livro exige só três literais
+DISTINTOS por cláusula, o que permite cláusulas como (x1 ∨ ¬x1 ∨ x2). A construção funciona
+também nesse caso: o conjunto da cláusula contém x1 e ¬x1, e como H sempre escolhe um dos
+dois, esse conjunto é sempre acertado, assim como a cláusula é sempre verdadeira.
+
+A redução usa apenas a INSTÂNCIA, nunca a resposta: ela não sabe (e não precisa saber) se a
+fórmula é satisfatível. O Cormen chama atenção para isso logo após o Teorema 34.11.
+
 Essa construção é a mesma ideia usada na prova clássica 3-SAT ≤p Vertex Cover (Garey e Johnson,
 Karp): "gadgets" (peças) de variável que forçam uma escolha, e gadgets de cláusula que exigem
 que a escolha satisfaça a cláusula. Como Hitting Set permite conjuntos de tamanho 3, os
@@ -100,28 +108,37 @@ def reduzir(instancia: tuple[int, list[list[int]]]) -> tuple[int, list[list[int]
 # ----------------------------------------------------------------------------------------
 def verificar(instancia: tuple[int, list[list[int]], int], solucao) -> bool:
     """True se 'solucao' é uma solução válida de 'instancia', isto é:
-        (a) é uma coleção de elementos do universo {0, ..., u-1};
-        (b) tem no máximo k elementos (contamos elementos DISTINTOS, pois H é um conjunto);
+        (a) é uma lista (ou tupla, ou conjunto) com no máximo k elementos;
+        (b) os elementos são inteiros do universo {0, ..., u-1}, sem repetição;
         (c) intersecta todos os conjuntos da família.
 
-    Custo: O(u + soma dos tamanhos dos conjuntos) — polinomial no tamanho da instância.
+    Este é o "algoritmo de verificação" A(x, y) da seção 34.2 do Cormen: x é a instância
+    e y é o certificado (o conjunto H). Duas exigências do livro guiam o código:
+      * NENHUM certificado pode enganar o verificador quando a resposta é "não". Por isso
+        rejeitamos tudo que não seja exatamente um conjunto válido (inclusive elementos
+        repetidos, que poderiam esconder um H "maior que k" disfarçado).
+      * O verificador precisa rodar em tempo polinomial no tamanho da INSTÂNCIA, mesmo que
+        alguém entregue um certificado gigantesco. Por isso o tamanho do certificado é
+        conferido ANTES de percorrê-lo: se tiver mais de k itens, rejeitamos na hora.
+
+    Custo: O(k + soma dos tamanhos dos conjuntos) — linear no tamanho da instância.
     Isso mostra que Hitting Set está em NP.
     Esta função é genérica: funciona para QUALQUER instância de Hitting Set, não só as
     produzidas por reduzir.
     """
     u, familia, k = instancia
-    try:
-        elementos = list(solucao)
-    except TypeError:
+    # (a) formato e tamanho do certificado, conferidos antes de qualquer laço sobre ele
+    if not isinstance(solucao, (list, tuple, set, frozenset)):
         return False
-    # (a) cada elemento deve ser um inteiro do universo (bool é rejeitado de propósito)
-    for e in elementos:
+    if len(solucao) > k:
+        return False
+    # (b) cada elemento deve ser um inteiro do universo (bool é rejeitado de propósito)
+    for e in solucao:
         if not isinstance(e, int) or isinstance(e, bool) or e < 0 or e >= u:
             return False
-    H = set(elementos)
-    # (b) limite de tamanho
-    if len(H) > k:
-        return False
+    H = set(solucao)
+    if len(H) != len(solucao):
+        return False                              # elemento repetido: não é um conjunto
     # (c) cada conjunto da família precisa ter algum elemento em H
     for conjunto in familia:
         if not any(e in H for e in conjunto):

@@ -39,15 +39,20 @@ O formato de arquivo DIMACS CNF (padrão das competições de satisfatibilidade)
 from __future__ import annotations
 
 
-def carregarInstancia(arquivo: str) -> tuple[int, list[list[int]]]:
+def carregarInstancia(arquivo: str, estrito: bool = True) -> tuple[int, list[list[int]]]:
     """Lê uma instância de 3-SAT de um arquivo no formato DIMACS CNF.
 
     Devolve a tupla (n, clausulas), em que n é o número de variáveis e clausulas
     é uma lista de listas de literais.
 
-    O enunciado garante que cada cláusula tem exatamente três literais sobre variáveis
-    distintas; mesmo assim conferimos isso e avisamos com um erro claro se o arquivo
-    estiver fora da convenção, para não produzir uma redução errada silenciosamente.
+    Há duas definições de "3-CNF" em uso, e conferimos a escolhida:
+      * estrito=True (padrão, convenção do ENUNCIADO): três literais sobre três variáveis
+        DISTINTAS. Exemplo aceito: (x1 ∨ ¬x2 ∨ x3).
+      * estrito=False (definição do CORMEN, seção 34.4): três literais DISTINTOS. Aceita
+        também cláusulas como (x1 ∨ ¬x1 ∨ ¬x2), que o livro usa no próprio exemplo.
+    Nos dois casos, um literal repetido, como (x1 ∨ x1 ∨ x2), é rejeitado, porque a
+    cláusula não teria três literais distintos. Avisamos com um erro claro, em vez de
+    produzir uma redução errada silenciosamente.
     """
     n = None                 # número de variáveis declarado na linha "p cnf"
     m_declarado = None       # número de cláusulas declarado na linha "p cnf"
@@ -85,13 +90,18 @@ def carregarInstancia(arquivo: str) -> tuple[int, list[list[int]]]:
             f"O cabeçalho declara {m_declarado} cláusulas, mas o arquivo tem {len(clausulas)}."
         )
 
-    # Conferência da convenção do enunciado: três literais, variáveis distintas, dentro de 1..n.
+    # Conferência da definição escolhida (ver docstring), e de que as variáveis estão em 1..n.
     for indice, clausula in enumerate(clausulas):
         variaveis = [abs(l) for l in clausula]
-        if len(clausula) != 3 or len(set(variaveis)) != 3:
+        if len(clausula) != 3 or len(set(clausula)) != 3:
             raise ValueError(
-                f"A cláusula {indice} ({clausula}) não tem exatamente três literais "
-                f"sobre variáveis distintas."
+                f"A cláusula {indice} ({clausula}) não tem exatamente três literais distintos."
+            )
+        if estrito and len(set(variaveis)) != 3:
+            raise ValueError(
+                f"A cláusula {indice} ({clausula}) repete uma variável. A convenção do "
+                f"enunciado exige três variáveis distintas; use estrito=False para aceitar "
+                f"a definição do Cormen (três literais distintos)."
             )
         if any(v < 1 or v > n for v in variaveis):
             raise ValueError(f"A cláusula {indice} ({clausula}) usa variável fora de 1..{n}.")
