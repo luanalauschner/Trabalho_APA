@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import random
+import sys
 
 from sat3 import salvarInstancia
 
@@ -47,4 +48,6 @@ if __name__ == "__main__":
     cls = gerarFormula3CNF(argumentos.n, argumentos.m, g)
     salvarInstancia(argumentos.saida, argumentos.n, cls,
                     f"3-SAT aleatoria: n={argumentos.n}, m={argumentos.m}, semente={argumentos.semente}")
+    if hasattr(sys.stdout, "reconfigure"):     # IDLE e Jupyter não têm reconfigure
+        sys.stdout.reconfigure(encoding="utf-8")   # evita erro de codificação no Windows
     print(f"Fórmula gravada em {argumentos.saida}")

@@ -106,7 +106,7 @@ Provar que *todo* problema de NP se reduz a B parece impossível, mas foi feito 
 
 O passo 2 basta por transitividade: todo problema de NP se reduz a 3-SAT, e 3-SAT se reduz a B, logo todo problema de NP se reduz a B.
 
-Em 1972, Richard Karp usou exatamente esse método para mostrar que 21 problemas clássicos são NP-completos, e **Hitting Set está entre eles** (artigo "Reducibility among Combinatorial Problems").
+Em 1972, Richard Karp usou exatamente esse método para mostrar que 21 problemas clássicos são NP-completos (artigo "Reducibility among Combinatorial Problems"). Um deles se chama HITTING SET, mas é uma **variante**: Karp pede um conjunto W que intersecte cada conjunto da família em **exatamente um** elemento, e prova a NP-completude a partir de Exact Cover. A versão do enunciado (no máximo k elementos e interseção não vazia com cada conjunto) é a do catálogo de Garey e Johnson (problema SP8).
 
 **É exatamente isso que o nosso trabalho faz**: implementa o passo 2 para Hitting Set, partindo de 3-SAT, e testa experimentalmente que a redução está correta.
 
@@ -135,7 +135,7 @@ Exemplo usado ao longo deste texto (arquivo `instancias/exemplos/exemplo_da_expl
 - A atribuição x1 = Falso, x2 = Falso, x3 = Verdadeiro **satisfaz** φ: C1 é verdadeira por causa de ¬x2, C2 por causa de ¬x1 e C3 por causa de ¬x1.
 - A atribuição x1 = x2 = x3 = Verdadeiro **não satisfaz** φ: C3 fica (Falso ∨ Falso ∨ Falso).
 
-Com *n* variáveis existem 2ⁿ atribuições. Testar todas é exponencial, e ninguém conhece algoritmo polinomial para 3-SAT. Por outro lado, **conferir** uma atribuição é rápido. Por isso 3-SAT está em NP, e pelo Teorema de Cook e Levin ele é NP-completo.
+Com *n* variáveis existem 2ⁿ atribuições. Testar todas é exponencial, e ninguém conhece algoritmo polinomial para 3-SAT. Por outro lado, **conferir** uma atribuição é rápido. Por isso 3-SAT está em NP. O Teorema de Cook e Levin prova que SAT (fórmulas quaisquer) é NP-completo; daí se mostra que 3-SAT também é, reduzindo SAT a 3-SAT (no Cormen, é o Teorema 34.10, que reduz a satisfatibilidade de fórmulas a 3-CNF-SAT).
 
 ### Como a fórmula fica no computador (formato DIMACS)
 
@@ -180,7 +180,7 @@ Se todos os conjuntos de F têm exatamente 2 elementos, cada conjunto é como um
 
 A ideia central: **escolher um elemento em H = escolher que um literal é verdadeiro**.
 
-Dada a fórmula φ com variáveis x1, ..., xn e cláusulas C1, ..., Cm, construímos:
+Dada a fórmula φ com variáveis x1, ..., xn e cláusulas C1, ..., Cm, seja **V′** o conjunto das variáveis que **aparecem** em alguma cláusula e **n′ = |V′|**. Quando todas as variáveis aparecem (o caso de quase todas as fórmulas deste trabalho), n′ = n. O motivo de separar n′ de n está no fim desta seção ("Quanto custa a redução"). Construímos:
 
 **Passo 1 — Universo: um elemento para cada literal.** São 2n elementos:
 
@@ -190,13 +190,13 @@ Dada a fórmula φ com variáveis x1, ..., xn e cláusulas C1, ..., Cm, constru�
 
 Literais positivos viram números pares; negativos, números ímpares.
 
-**Passo 2 — Um conjunto por variável (a "peça" de variável):** para cada x*i*, o conjunto {x*i*, ¬x*i*}. Para acertá-lo, H tem que escolher x*i* ou ¬x*i*: isso representa **decidir o valor da variável**.
+**Passo 2 — Um conjunto por variável (a "peça" de variável):** para cada x*i* de V′, o conjunto {x*i*, ¬x*i*}. Para acertá-lo, H tem que escolher x*i* ou ¬x*i*: isso representa **decidir o valor da variável**.
 
 **Passo 3 — Um conjunto por cláusula (a "peça" de cláusula):** para cada cláusula (ℓ1 ∨ ℓ2 ∨ ℓ3), o conjunto {ℓ1, ℓ2, ℓ3}. Para acertá-lo, H precisa conter algum literal da cláusula: isso representa **a cláusula ter um literal verdadeiro**.
 
-**Passo 4 — O orçamento:** k = n.
+**Passo 4 — O orçamento:** k = n′.
 
-Esse último passo é o mais importante. Os n conjuntos de variável **não têm elementos em comum** entre si, então qualquer H que acerte todos eles já gasta pelo menos n elementos. Com o limite k = n, H fica obrigado a pegar **exatamente um** elemento de cada par: x*i* **ou** ¬x*i*, nunca os dois. Isso impede a "trapaça" de deixar uma variável verdadeira e falsa ao mesmo tempo.
+Esse último passo é o mais importante. Os n′ conjuntos de variável **não têm elementos em comum** entre si, então qualquer H que acerte todos eles já gasta pelo menos n′ elementos. Com o limite k = n′, H fica obrigado a pegar **exatamente um** elemento de cada par, e nenhum outro: x*i* **ou** ¬x*i*, nunca os dois. Isso impede a "trapaça" de deixar uma variável verdadeira e falsa ao mesmo tempo.
 
 ### Aplicando ao exemplo
 
@@ -221,23 +221,25 @@ Essa é exatamente a saída do programa: `reduzir` devolve
 
 - **Ida no exemplo**: a atribuição x1 = F, x2 = F, x3 = V escolhe os literais verdadeiros ¬x1, ¬x2, x3, ou seja, H = {1, 3, 4}. Conferindo: {0,1}∋1, {2,3}∋3, {4,5}∋4, {0,3,4}∋3, {1,2,4}∋1, {1,3,5}∋1. Tudo acertado, e |H| = 3 = k.
 - **Uma atribuição que não satisfaz** (todas verdadeiras) dá H = {0, 2, 4}, que **não** acerta {1, 3, 5}, o conjunto da cláusula C3, justamente a que ficou falsa.
-- **Volta no exemplo**: o resolvedor do programa encontrou H = {0, 2, 5}. A volta lê: 0 = x1 está em H, logo x1 = V; 2 = x2 está em H, logo x2 = V; 4 = x3 não está em H, logo x3 = F. Conferindo em φ: C1 por x1, C2 por x2, C3 por ¬x3. Satisfeita.
+- **Volta no exemplo**: o resolvedor do programa encontra H = {1, 3, 4}, a mesma solução da ida. Para mostrar que a volta funciona com **qualquer** solução, tomemos outra solução válida, H = {0, 2, 5} (ela acerta {0,1}, {2,3}, {4,5}, {0,3,4} pelo 0, {1,2,4} pelo 2 e {1,3,5} pelo 5). A volta lê: 0 = x1 está em H, logo x1 = V; 2 = x2 está em H, logo x2 = V; 4 = x3 não está em H, logo x3 = F. Conferindo em φ: C1 por x1, C2 por x2, C3 por ¬x3. Satisfeita.
 
-### Por que o orçamento k = n é indispensável
+### Por que o orçamento k = n′ é indispensável
 
-Sem limite, H = {0, 1, 2, 3, 4, 5} (todos os elementos) acertaria todos os conjuntos de **qualquer** fórmula, inclusive das insatisfatíveis, e a redução estaria errada. É o limite k = n que obriga H a representar uma atribuição de verdade. (O programa confirma: `verificar` rejeita esse H porque ele tem 6 elementos e k = 3.)
+Sem limite, H = {0, 1, 2, 3, 4, 5} (todos os elementos) acertaria todos os conjuntos de **qualquer** fórmula, inclusive das insatisfatíveis, e a redução estaria errada. É o limite k = n′ (aqui, n′ = n = 3) que obriga H a representar uma atribuição de verdade. (O programa confirma: `verificar` rejeita esse H porque ele tem 6 elementos e k = 3.)
 
 ### Por que os conjuntos de variável são indispensáveis
 
-Sem eles, a solução poderia não escolher nada sobre alguma variável e escolher x1 e ¬x1 ao mesmo tempo para acertar cláusulas diferentes. Os pares, junto com k = n, garantem uma escolha **completa** (toda variável recebe valor) e **consistente** (nenhuma variável recebe dois valores).
+Sem eles, a solução poderia não escolher nada sobre alguma variável e escolher x1 e ¬x1 ao mesmo tempo para acertar cláusulas diferentes. Os pares, junto com k = n′, garantem uma escolha **completa** (toda variável que aparece recebe valor) e **consistente** (nenhuma variável recebe dois valores).
 
 ### Quanto custa a redução
 
-- u = 2n elementos;
-- n + m conjuntos;
-- 2n + 3m números escritos no total.
+- u = 2n (é só um número na instância: os elementos não são listados um a um);
+- n′ + m conjuntos;
+- 2n′ + 3m números escritos no total, com n′ ≤ 3m.
 
-Ela é calculada com um laço sobre as variáveis e outro sobre as cláusulas: tempo **O(n + m)**, ou seja, **linear**, que é polinomial.
+Ela é calculada com uma passada pelas cláusulas para achar V′, um laço sobre V′ e outro sobre as cláusulas. Como V′ é ordenado, o tempo é **O(m log m)**, que é polinomial (sem a ordenação seria linear).
+
+**Por que pares só para as variáveis que aparecem.** O formato DIMACS permite declarar mais variáveis do que as usadas, por exemplo `p cnf 1000000 1` com a única cláusula `1 2 3 0`. Escrever o número 1000000 custa só cerca de 20 bits. Se a redução criasse um par para cada variável declarada, a saída teria dois milhões de números, isto é, tamanho **exponencial** no tamanho da entrada, e a redução não seria polinomial (o Cormen, seção 34.1, mede o tempo pelo tamanho da codificação em bits). Com pares só para V′, a saída do exemplo tem 4 conjuntos e k = 3. As variáveis fora de V′ não aparecem em nenhuma cláusula, então qualquer valor serve para elas, e a resposta não muda. A seção 13.4 detalha a conta de bits; o harness confere esse caso (`checagensDoLeitorEDaReducao` e o exemplo `variaveis_nao_usadas.cnf`).
 
 ## 9. A prova de que a redução está correta
 
@@ -245,21 +247,21 @@ Queremos provar: **φ é satisfatível ⇔ (U, F, k) tem um hitting set de taman
 
 ### Sentido de ida (⇒): fórmula satisfatível implica instância "sim"
 
-Seja *a* uma atribuição que satisfaz φ. Defina H = { o elemento do literal verdadeiro de cada variável }, ou seja, para cada *i*, coloque x*i* em H se *a*(x*i*) = V e ¬x*i* se *a*(x*i*) = F.
+Seja *a* uma atribuição que satisfaz φ. Defina H = { o elemento do literal verdadeiro de cada variável de V′ }, ou seja, para cada *i* em V′, coloque x*i* em H se *a*(x*i*) = V e ¬x*i* se *a*(x*i*) = F.
 
-- |H| = n = k, pois escolhemos um elemento por variável.
+- |H| = n′ = k, pois escolhemos um elemento por variável de V′.
 - Cada conjunto de variável {x*i*, ¬x*i*} é acertado, pois um dos dois está em H.
-- Cada conjunto de cláusula {ℓ1, ℓ2, ℓ3} é acertado: como *a* satisfaz φ, algum ℓ*j* é verdadeiro, e por construção o elemento de todo literal verdadeiro está em H.
+- Cada conjunto de cláusula {ℓ1, ℓ2, ℓ3} é acertado: como *a* satisfaz φ, algum ℓ*j* é verdadeiro; a variável de ℓ*j* aparece na cláusula, logo está em V′, e por construção o elemento de todo literal verdadeiro de V′ está em H.
 
 Logo H é solução. **Essa prova é exatamente o que a função `ida` faz.**
 
 ### Sentido de volta (⇐): instância "sim" implica fórmula satisfatível
 
-Seja H uma solução qualquer, com |H| ≤ n, que acerta todos os conjuntos.
+Seja H uma solução qualquer, com |H| ≤ n′, que acerta todos os conjuntos.
 
-1. H acerta os n conjuntos de variável, que são disjuntos. Então H tem pelo menos um elemento de cada um, ou seja, pelo menos n elementos. Como |H| ≤ n, H tem **exatamente um** elemento de cada par e nenhum outro.
-2. Defina a atribuição: x*i* = V se o elemento de x*i* está em H; x*i* = F caso contrário (nesse caso, pelo item 1, é ¬x*i* que está em H). Assim, **um literal está em H exatamente quando ele é verdadeiro**.
-3. Cada conjunto de cláusula é acertado por H, então algum literal da cláusula está em H, logo é verdadeiro, logo a cláusula é satisfeita. Isso vale para todas as cláusulas, então φ é satisfeita.
+1. H acerta os n′ conjuntos de variável, que são disjuntos. Então H tem pelo menos um elemento de cada um, ou seja, pelo menos n′ elementos distintos. Como |H| ≤ n′, H tem **exatamente um** elemento de cada par e nenhum outro.
+2. Defina a atribuição: x*i* = V se o elemento de x*i* está em H; x*i* = F caso contrário. Para *i* em V′, pelo item 1, "x*i* = F" significa que é ¬x*i* que está em H. Assim, **para as variáveis de V′, um literal está em H exatamente quando ele é verdadeiro**. As variáveis fora de V′ ficam com F, o que não afeta nenhuma cláusula.
+3. Cada conjunto de cláusula é acertado por H, então algum literal da cláusula está em H; a variável dele está em V′, logo, pelo item 2, o literal é verdadeiro, e a cláusula é satisfeita. Isso vale para todas as cláusulas, então φ é satisfeita.
 
 **Essa prova é exatamente o que a função `volta` faz.** Repare que ela funciona para **qualquer** solução H, não só para a que a `ida` produziria. Por isso os testes aplicam a volta às soluções encontradas por dois resolvedores diferentes.
 
@@ -272,7 +274,7 @@ O sentido de volta também diz: se φ é **insatisfatível**, então a instânci
 1. **Hitting Set está em NP**: o certificado é o conjunto H, e a função `verificar` confere em tempo polinomial (percorre cada conjunto uma vez).
 2. **Hitting Set é NP-difícil**: 3-SAT é NP-completo e 3-SAT ≤p Hitting Set (seções 8 e 9).
 
-Logo, Hitting Set é **NP-completo**. Isso concorda com Karp (1972) e com o catálogo de Garey e Johnson (1979), em que Hitting Set aparece como problema NP-completo.
+Logo, Hitting Set é **NP-completo**. Isso concorda com o catálogo de Garey e Johnson (1979), em que Hitting Set aparece como o problema NP-completo SP8 (a variante de Karp, com interseção de exatamente um elemento, foi comentada na seção 5).
 
 Observação para a prova: o mesmo raciocínio mostra que Hitting Set continua NP-completo **mesmo quando todos os conjuntos têm no máximo 3 elementos** (que é o caso das instâncias que geramos). Já com conjuntos de no máximo 2 elementos ele vira Vertex Cover, que também é NP-completo.
 
@@ -285,8 +287,10 @@ Trabalho_APA/
 ├── oraculos.py       ← resolvedores exatos usados só nos testes (os "juízes")
 ├── gerador.py        ← gera fórmulas 3-SAT aleatórias
 ├── testes.py         ← harness: roda o protocolo da seção 4.2 do enunciado
+├── experimentos.py   ← reproduz os números da seção 12 (exatidão do resolvedor e tempos)
 ├── instancias/
-│   ├── exemplos/     ← fórmula do exemplo deste texto e uma insatisfatível garantida
+│   ├── exemplos/     ← exemplo deste texto, exemplo do Cormen, uma insatisfatível garantida
+│   │                   e uma fórmula com variáveis declaradas e não usadas
 │   └── aleatorias/   ← fórmulas geradas a cada execução dos testes
 ├── resultados/       ← tabela de resultados (CSV e Markdown)
 ├── requirements.txt  ← bibliotecas opcionais dos oráculos
@@ -299,10 +303,10 @@ Trabalho_APA/
 ### 11.1 `sat3.py`
 
 - **`carregarInstancia(arquivo)`**: lê o arquivo linha por linha.
-  - Ignora linhas que começam com `c` (comentários).
-  - Na linha `p cnf n m`, guarda n e o número de cláusulas declarado.
-  - Nas outras linhas, junta os números até encontrar um `0`, que fecha a cláusula. (Por isso uma cláusula pode até ocupar mais de uma linha.)
-  - No final, confere que cada cláusula tem 3 literais distintos com variáveis entre 1 e n, e que a quantidade bate com o cabeçalho. Se algo estiver errado, avisa com uma mensagem clara em vez de gerar uma redução errada.
+  - Ignora linhas que começam com `c` (comentários). Ao encontrar uma linha `%` (final usado pelos arquivos da SATLIB, seguido de uma linha `0`), para de ler.
+  - Na linha `p cnf n m`, guarda n e o número de cláusulas declarado. Exige que essa linha apareça uma única vez, antes das cláusulas, com dois inteiros não negativos.
+  - Nas outras linhas, junta os números até encontrar um `0`, que fecha a cláusula. (Por isso uma cláusula pode ocupar mais de uma linha, e uma linha pode ter mais de uma cláusula.) Um token que não é número gera um erro com o número da linha.
+  - No final, confere que cada cláusula tem 3 literais distintos com variáveis entre 1 e n, e que a quantidade bate com o cabeçalho. Se algo estiver errado, avisa com uma mensagem clara em vez de gerar uma redução errada. O harness testa todos esses casos.
   - O parâmetro `estrito` escolhe a definição de 3-CNF. Com `estrito=True` (o padrão), vale a convenção do enunciado: três variáveis **distintas**. Com `estrito=False`, vale a definição do Cormen (seção 34.4): três **literais** distintos, o que aceita cláusulas como (x1 ∨ ¬x1 ∨ ¬x2). Veja a seção 13 deste texto.
   - Devolve `(n, clausulas)`, por exemplo `(3, [[1, -2, 3], [-1, 2, 3], [-1, -2, -3]])`.
   - Também existe o nome com acento `carregarInstância`, igual ao do enunciado (Python aceita acentos em nomes).
@@ -313,29 +317,27 @@ Trabalho_APA/
 ### 11.2 `hitting_set.py` (o coração do trabalho)
 
 - **`elementoDoLiteral(literal)`**: aplica a tabela do passo 1. Para +i devolve 2(i−1); para −i devolve 2(i−1)+1.
-- **`literalDoElemento(elemento)`**: a conversão inversa (útil para depurar e para entender).
+- **`variaveisUsadas(clausulas)`**: devolve V′, as variáveis que aparecem em alguma cláusula, em ordem crescente.
 - **`reduzir(instancia)`**:
   1. `u = 2 * n`.
-  2. Laço sobre as variáveis: acrescenta `[elementoDoLiteral(+i), elementoDoLiteral(-i)]`.
+  2. Laço sobre V′: acrescenta `[elementoDoLiteral(+i), elementoDoLiteral(-i)]`.
   3. Laço sobre as cláusulas: acrescenta a lista dos elementos dos três literais.
-  4. `k = n`.
+  4. `k = len(V′)`.
   5. Devolve `(u, familia, k)`.
-  A ordem importa só para leitura: os n primeiros conjuntos são de variável e os m seguintes, de cláusula.
+  A ordem importa só para leitura: os n′ primeiros conjuntos são de variável e os m seguintes, de cláusula.
 - **`verificar(instancia, solucao)`**: o verificador polinomial (o "algoritmo de verificação" da seção 34.2 do Cormen). Confere três coisas:
   (a) a solução é uma lista, tupla ou conjunto com **no máximo k itens**, e isso é conferido **antes** de percorrê-la; (b) todo elemento é um número inteiro dentro do universo, **sem repetição**; (c) todo conjunto da família tem algum elemento de H. Para (c), transformamos a solução em um `set` do Python, que responde "este elemento está aqui?" em tempo constante. Esta função é genérica: serve para qualquer instância de Hitting Set.
   Por que conferir o tamanho primeiro e rejeitar repetições? Porque o livro exige que o verificador rode em tempo polinomial no tamanho da **instância** e que **nenhum** certificado errado consiga enganá-lo. Assim, um certificado gigante é rejeitado na hora, e uma lista como `[0, 0, 2]` não consegue "disfarçar" seu tamanho.
-- **`ida(n, clausulas, instancia, atribuicao)`**: para cada variável, pega o literal que ficou verdadeiro (`+i` se verdadeira, `-i` se falsa) e coloca o elemento dele em H. É a prova do sentido de ida, virando código.
-- **`volta(n, clausulas, instancia, solucao)`**: devolve o dicionário `{i: (elemento de x_i está em H)}`. É a prova do sentido de volta, virando código. Ela é correta para qualquer solução válida, pelo argumento da seção 9.
+- **`ida(n, clausulas, instancia, atribuicao)`**: para cada variável de V′, pega o literal que ficou verdadeiro (`+i` se verdadeira, `-i` se falsa) e coloca o elemento dele em H. É a prova do sentido de ida, virando código.
+- **`volta(n, clausulas, instancia, solucao)`**: devolve o dicionário `{i: (elemento de x_i está em H)}` para i de 1 a n (a atribuição cobre todas as variáveis; as que estão fora de V′ ficam Falso). É a prova do sentido de volta, virando código. Ela é correta para qualquer solução válida, pelo argumento da seção 9.
 
-Os parâmetros `clausulas` e `instancia` de `ida` e `volta` não são necessários para a nossa construção (a tradução só depende de n), mas estão lá porque o enunciado fixa essa assinatura para todas as duplas.
+A `ida` usa `clausulas` para saber quem é V′. O parâmetro `instancia` de `ida` e `volta`, e `clausulas` na `volta`, não são necessários para a nossa construção, mas estão lá porque o enunciado fixa essa assinatura para todas as duplas.
 
 ### 11.3 `oraculos.py` (os juízes)
 
-- **`resolverSAT(n, clausulas)`**: usa o resolvedor **Glucose 4** da biblioteca **PySAT**. O resolvedor devolve um "modelo" como `[1, -2, 3]` (positivo = verdadeiro), que convertemos para o dicionário de atribuição. Se a PySAT não estiver instalada, entra o plano B: uma busca com retrocesso no estilo DPLL (Davis–Putnam–Logemann–Loveland) com propagação de cláusulas unitárias, escrita no próprio arquivo.
-- **`hittingSetGuloso(instancia)`**: tradução do `GREEDY-SET-COVER` do Cormen (seção 35.3) para o Hitting Set. Os dois problemas são **duais**: basta trocar os papéis. Cada elemento "cobre" os conjuntos da família que o contêm, e acertar todos os conjuntos é o mesmo que cobrir a família inteira. A regra gulosa é: enquanto faltar acertar algum conjunto, escolha o elemento que acerta **mais** conjuntos ainda não acertados. É rápido (polinomial), mas **não é exato**: pode devolver H maior que o necessário.
-- **`resolverHittingSet(instancia)`**: **busca própria com poda** (o enunciado sugere essa opção), precedida de uma tentativa gulosa.
-  - **Etapa 0, tentativa gulosa:** roda o guloso. Se ele achar H com |H| ≤ k, a resposta é "sim" e o H encontrado é a prova. O Teorema 35.4 do livro garante ainda que o guloso nunca passa de H(d) vezes o ótimo, em que H(d) = 1 + 1/2 + ... + 1/d e d é o maior número de conjuntos que um único elemento acerta. Então, se |guloso| / H(d) > k, nenhuma solução de tamanho k existe e a resposta é "não". Nos demais casos, o guloso não decide e a busca exata roda. Essa etapa **nunca muda a resposta**; só economiza tempo quando consegue decidir.
-  - Depois disso, a busca exata funciona assim:
+- **`resolverSAT(n, clausulas)`**: usa o resolvedor **Glucose 4** da biblioteca **PySAT**. O resolvedor devolve um "modelo" como `[1, -2, 3]` (positivo = verdadeiro), que convertemos para o dicionário de atribuição. A PySAT é obrigatória para rodar os testes; se ela faltar, o programa para com uma mensagem dizendo como instalar.
+- **`resolverHittingSet(instancia)`**: **busca própria com poda** (o enunciado sugere essa opção).
+  Funciona assim:
   - Se todos os conjuntos já foram acertados, achou a solução.
   - Se o orçamento acabou e ainda falta acertar algum conjunto, este caminho falhou.
   - Senão, pega o **menor** conjunto S ainda não acertado. Toda solução precisa conter algum elemento de S, então tentamos cada elemento de S, gastando 1 do orçamento, e continuamos recursivamente (isso se chama **ramificação**, e o conjunto de tentativas forma uma **árvore de busca**).
@@ -353,17 +355,18 @@ Gera fórmulas aleatórias no **modelo uniforme**: para cada cláusula, sorteia 
 ### 11.5 `testes.py` (o harness)
 
 1. Roda checagens do próprio `verificar` com soluções certas e erradas (orçamento estourado, conjunto não acertado, elemento fora do universo, elemento que não é inteiro, elemento repetido, texto no lugar de lista, certificado com um milhão de itens). Um verificador que aceita tudo faria os outros testes passarem por engano; essas checagens descartam essa possibilidade.
-2. Junta as fórmulas de `instancias/exemplos/` (o exemplo deste texto, uma fórmula insatisfatível garantida e o exemplo de 3-CNF do próprio Cormen) com 20 fórmulas aleatórias novas (gravadas em `instancias/aleatorias/`). As fórmulas são lidas com `estrito=False`, para aceitar também o exemplo do livro.
+   Também roda checagens do leitor (arquivo válido, cláusula em várias linhas, final no estilo SATLIB, e arquivos malformados que precisam ser recusados) e confere que `reduzir` com um milhão de variáveis declaradas e só três usadas gera apenas 4 conjuntos e k = 3.
+2. Junta as fórmulas de `instancias/exemplos/` (o exemplo deste texto, uma fórmula insatisfatível garantida, o exemplo de 3-CNF do próprio Cormen e uma fórmula com variáveis declaradas e não usadas) com 20 fórmulas aleatórias novas (gravadas em `instancias/aleatorias/`). As fórmulas são lidas com `estrito=False`, para aceitar também o exemplo do livro.
 3. Para cada fórmula, executa os seis passos da seção 4.2 do enunciado:
 
 | Passo do enunciado | O que o código faz | Coluna da tabela |
 |---|---|---|
 | 1. Classificar φ | `resolverSAT` | `φ SAT?` |
-| 2. Reduzir | `reduzir`, conferindo que u = 2n, que há n + m conjuntos com 2n + 3m elementos listados e que k = n | `u`, `|F|`, `k`, `tam` |
+| 2. Reduzir | `reduzir`, conferindo que u = 2n, que há n′ + m conjuntos com 2n′ + 3m elementos listados e que k = n′ | `u`, `|F|`, `k`, `tam` |
 | 3. Resolver I exatamente | `resolverHittingSet` (e CP-SAT) | `HS sim?`, `CP-SAT` |
 | 4. Equivalência | resposta do alvo == resposta do oráculo de satisfatibilidade | `equiv` |
 | 5. Ida | `verificar(I, ida(atribuição))` | `ida` |
-| 6. Volta | `avaliarFormula(volta(solução))`, para cada solução encontrada | `volta` |
+| 6. Volta | `verificar(solução)` e `avaliarFormula(volta(solução))`, para cada solução encontrada (uma solução inválida de qualquer resolvedor reprova o teste) | `volta` |
 
 4. Grava a tabela em `resultados/resultados.csv` e `resultados/resultados.md` e termina com código 0 se tudo passou (ou 1 se algo falhou).
 
@@ -371,11 +374,11 @@ Gera fórmulas aleatórias no **modelo uniforme**: para cada cláusula, sorteia 
 
 Resultado de uma execução (`python testes.py`, semente 2026):
 
-- 23 fórmulas: 3 exemplos fixos + 20 aleatórias;
-- 16 satisfatíveis e 7 insatisfatíveis;
-- **23 de 23 passaram em todas as checagens**: tamanho da instância, equivalência, ida e volta, com os dois resolvedores de Hitting Set concordando.
+- 24 fórmulas: 4 exemplos fixos + 20 aleatórias;
+- 17 satisfatíveis e 7 insatisfatíveis;
+- **24 de 24 passaram em todas as checagens**: tamanho da instância, equivalência, ida e volta, com os dois resolvedores de Hitting Set concordando, além das checagens do verificador e do leitor.
 
-Além do harness, conferimos que a etapa gulosa não estraga a exatidão do resolvedor: em 3.000 instâncias genéricas de Hitting Set sorteadas (não vindas da redução), ele concordou com a força bruta em **todas**. Nessas instâncias, o guloso decidiu sozinho cerca de 9 em cada 10 casos. Nas 23 instâncias vindas da redução, decidiu 7 (sempre casos "sim"), e as demais foram para a busca exata.
+Além do harness, o arquivo `experimentos.py` confere que a própria busca com poda é exata (`python experimentos.py`, semente 2026): em 3.000 instâncias genéricas de Hitting Set sorteadas (não vindas da redução, com conjuntos de 1 a 5 elementos), ela concordou em **todas** com uma força bruta que testa todos os subconjuntos. Isso importa porque o harness confia nesse resolvedor como juiz: um juiz errado poderia esconder um erro da redução.
 
 Como ler cada linha da tabela:
 - `equiv = sim` quer dizer que o resolvedor de Hitting Set (e o CP-SAT) deu a mesma resposta que o resolvedor de satisfatibilidade.
@@ -385,17 +388,18 @@ Como ler cada linha da tabela:
 
 ### Até onde dá para ir (o gargalo é o resolvedor do alvo)
 
-O enunciado avisa que o tamanho máximo viável é limitado pelo resolvedor do problema-alvo. Medimos a busca própria com fórmulas aleatórias de razão 4,3:
+O enunciado avisa que o tamanho máximo viável é limitado pelo resolvedor do problema-alvo. O experimento 2 de `experimentos.py` mede a busca própria com 5 fórmulas aleatórias de razão 4,3 para cada tamanho (semente 2026; os tempos variam com a máquina):
 
-| n (variáveis) | m (cláusulas) | tempo da busca própria |
-|---|---|---|
-| 20 | 86 | 0,005 segundo |
-| 30 | 129 | cerca de 0,9 segundo |
-| 40 | 172 (insatisfatível) | cerca de 62 segundos |
+| n (variáveis) | m (cláusulas) | tempo mínimo | tempo médio | tempo máximo | satisfatíveis |
+|---|---|---|---|---|---|
+| 20 | 86 | 0,016 segundo | 0,041 segundo | 0,064 segundo | 2 de 5 |
+| 30 | 129 | 0,030 segundo | 1,6 segundo | 2,6 segundos | 3 de 5 |
 
-Já a **redução** leva microssegundos em todos esses casos. Isso ilustra a seção 1: transformar é polinomial e barato; **resolver** é exponencial (no pior caso, a árvore de busca cresce como 3ᵏ). Os casos insatisfatíveis tendem a ser os mais caros, porque o resolvedor precisa esgotar a árvore para ter certeza de que não há solução. Por isso o conjunto padrão de testes usa até 14 variáveis.
+A variação é grande: com o mesmo n, uma fórmula pode levar dezenas de vezes mais que outra. Para n = 40, rode `python experimentos.py --tamanhos 40 --repeticoes 3`; numa medição isolada anterior, uma fórmula insatisfatível levou cerca de um minuto.
 
-O Cormen (seção 34.2) dá o nome teórico para isso: a classe **co-NP**. Uma resposta "sim" tem certificado curto (o próprio H, conferido por `verificar` em microssegundos). Para a resposta "não", ninguém conhece um certificado curto: não se sabe se NP = co-NP. Na prática, por isso, o resolvedor precisa "provar o não" percorrendo a árvore toda.
+Já a **redução** leva microssegundos em todos esses casos. Isso ilustra a seção 1: transformar é polinomial e barato; **resolver** com a nossa busca é exponencial no pior caso (a árvore de busca cresce como 3ᵏ), tanto para achar um "sim" quanto para concluir "não". Para concluir "não", em geral a busca precisa esgotar a árvore (a poda corta parte dela). Por isso o conjunto padrão de testes usa até 14 variáveis.
+
+Há uma ideia teórica relacionada, mas diferente, na seção 34.2 do Cormen: a classe **co-NP**. Ela fala de **verificação**, não de busca. Uma resposta "sim" tem certificado curto (o próprio H, conferido por `verificar` em microssegundos). Para a resposta "não" de um problema NP-completo, não se conhece certificado curto; existir um equivale a NP = co-NP, que é uma pergunta em aberto. Isso não diz quanto tempo um resolvedor leva: diz só que, sem um certificado curto, quem recebe um "não" não tem como conferi-lo rapidamente.
 
 ## 13. O trabalho à luz do livro do Cormen
 
@@ -411,7 +415,7 @@ O livro mostra que, se um problema NP-completo L′ se reduz a L, então L é NP
 | 2. Escolher um problema NP-completo conhecido L′ | 3-CNF-SAT (Teorema 34.10 do livro) |
 | 3. Descrever o algoritmo que calcula a função f | `reduzir` (seção 8) |
 | 4. Provar que x ∈ L′ se e somente se f(x) ∈ L | sentidos de ida e de volta (seção 9), que viraram as funções `ida` e `volta` |
-| 5. Provar que f roda em tempo polinomial | tempo O(n + m), mais a análise de tamanho da seção 13.4 |
+| 5. Provar que f roda em tempo polinomial | tempo O(m log m), mais a análise de tamanho em bits da seção 13.4 |
 
 ### 13.2 O harness é a Figura 34.5 (Lema 34.3, página 1068)
 
@@ -428,16 +432,12 @@ O livro define um **algoritmo de verificação** como um algoritmo A(x, y) de do
 
 O livro insiste que "tempo polinomial" é medido em função do **tamanho da codificação** da entrada (em bits), e não de um número qualquer. Para a nossa redução:
 
-- A entrada φ tem 3m literais, cada um escrito com cerca de log₂ n bits: tamanho proporcional a m · log n.
-- A saída tem 2n + 3m números, cada um com cerca de log₂(2n) bits: tamanho proporcional a (n + m) · log n.
+- A entrada φ tem o número n (cerca de log₂ n bits) e 3m literais; o literal ±i ocupa cerca de log₂ i bits. Chamemos de L a soma dos bits dos 3m literais: a entrada tem cerca de log₂ n + L bits.
+- A saída tem o número u = 2n (cerca de log₂ n + 1 bits), o número k ≤ 3m e 2n′ + 3m elementos. O elemento de ±i é 2(i − 1) ou 2(i − 1) + 1, que ocupa no máximo os bits de i mais um. Os 3m elementos de cláusula somam no máximo L + 3m bits, e os 2n′ elementos de pares somam no máximo 2(L + n′) bits, porque cada variável de V′ aparece em algum literal. Como n′ ≤ 3m ≤ L, a saída tem no máximo cerca de log₂ n + 6L bits.
 
-Se toda variável aparece em pelo menos uma cláusula, então n ≤ 3m, e a saída tem tamanho **linear** no tamanho da entrada. O harness confere essas contagens em cada fórmula (coluna `tam`).
+Logo a saída tem tamanho **linear** no tamanho da entrada, para **qualquer** entrada, inclusive com variáveis declaradas e não usadas. O harness confere as contagens em cada fórmula (coluna `tam`).
 
-**Um detalhe sutil.** O formato DIMACS permite declarar no cabeçalho mais variáveis do que as usadas (por exemplo, `p cnf 1000000 1` com uma única cláusula). Como a redução cria um par {xᵢ, ¬xᵢ} para cada variável declarada, a saída fica proporcional ao número declarado, enquanto a entrada só gasta log n bits para escrevê-lo. Há duas formas corretas de tratar isso, e a escolha deve aparecer na apresentação:
-1. considerar, como o Cormen faz ao codificar fórmulas, que as variáveis da fórmula são as que aparecem nela (então n ≤ 3m e tudo é linear), que é o caso de todas as fórmulas deste trabalho;
-2. ou criar pares só para as variáveis que aparecem, usando k = número de variáveis que aparecem, e dar qualquer valor às demais na `volta`.
-
-O código segue a primeira opção, porque é a que o enunciado descreve: a fórmula "tem n variáveis x1, ..., xn".
+Esse é o motivo de a redução criar pares só para as variáveis de V′ (seção 8). Se ela criasse um par para cada variável declarada, o arquivo `p cnf 1000000 1` / `1 2 3 0`, de cerca de 200 bits, viraria uma instância com dois milhões de números: a saída seria exponencial na entrada. O número u = 2n continua na instância, mas é um único número, e os elementos que não aparecem em nenhum conjunto não são listados.
 
 ### 13.5 A definição de 3-CNF do livro (seção 34.4, página 1082)
 
@@ -456,14 +456,11 @@ Ao reduzir 3-CNF-SAT para CLIQUE, o livro faz duas observações que valem igual
 
 O livro pede para mostrar que 2-CNF-SAT (dois literais por cláusula) está em **P**: dá para resolver em tempo polinomial com um grafo dirigido de implicações. Logo, reduzir 2-SAT para Hitting Set não provaria nada sobre a dificuldade do Hitting Set. É preciso partir de um problema reconhecidamente difícil, e 3-SAT é o menor caso que o livro prova ser NP-completo (Teorema 34.10).
 
-### 13.8 Cobertura por conjuntos e o algoritmo guloso (seção 35.3, páginas 1117 a 1122)
+### 13.8 Cobertura por conjuntos e por que não usamos o algoritmo guloso (seção 35.3)
 
-O livro apresenta o problema de **cobertura por conjuntos** e mostra que sua versão de decisão generaliza o Vertex Cover, sendo NP-completa (exercício 35.3-2). Hitting Set é o mesmo problema com os papéis trocados (problema **dual**): trocamos "elementos" por "conjuntos" e vice-versa. Aproveitamos isso de duas formas no `oraculos.py`:
+O livro apresenta o problema de **cobertura por conjuntos** e mostra que sua versão de decisão é NP-completa (exercício 35.3-2). Hitting Set é o mesmo problema com os papéis trocados (problema **dual**): cada elemento "cobre" os conjuntos da família que o contêm.
 
-- o `GREEDY-SET-COVER` do livro virou `hittingSetGuloso`, usado como tentativa rápida antes da busca exata;
-- o Teorema 35.4 (o guloso usa no máximo H(d) vezes o número ótimo de escolhas) virou um teste que às vezes prova a resposta "não" sem busca.
-
-Isso também ilustra a mensagem do capítulo 35: para problemas NP-completos, algoritmos polinomiais existem, mas só dão respostas **aproximadas**. Para uma resposta **exata**, como os testes exigem, ainda precisamos da busca exponencial.
+O livro dá um algoritmo guloso polinomial para esse problema (`GREEDY-SET-COVER`), com garantia de aproximação (Teorema 35.4). Ele **não** serve como resolvedor nos nossos testes, porque não é exato: pode devolver um H maior que o necessário e, com isso, responder "não" para uma instância "sim". O protocolo do enunciado pede um resolvedor **exato**, e para isso não se conhece algoritmo polinomial. Por isso usamos a busca com poda, que é exponencial no pior caso. É a mensagem do capítulo 35: algoritmos polinomiais aproximados existem para alguns problemas NP-difíceis, mas a resposta exata continua cara.
 
 ## 14. Perguntas que o professor pode fazer
 
@@ -471,13 +468,16 @@ Isso também ilustra a mensagem do capítulo 35: para problemas NP-completos, al
 Para mostrar que Hitting Set é difícil, reduzimos um problema **já sabidamente difícil** (3-SAT) **para** ele. Reduzir Hitting Set para 3-SAT mostraria só que Hitting Set não é mais difícil que 3-SAT (o que já sabemos, pois ele está em NP).
 
 **A redução resolve 3-SAT?**
-Não. Ela só transforma a instância, em tempo linear, sem saber a resposta.
+Não. Ela só transforma a instância, em tempo polinomial (O(m log m)), sem saber a resposta.
 
-**Por que k = n e não outro valor?**
-Com k < n é impossível acertar os n pares disjuntos, e toda instância seria "não". Com k > n, a solução poderia pegar x*i* e ¬x*i* juntos, e uma fórmula insatisfatível poderia virar instância "sim". Apenas k = n força exatamente uma escolha por variável.
+**Por que k = n′ e não outro valor?**
+Com k < n′ é impossível acertar os n′ pares disjuntos, e toda instância seria "não". Com k > n′, a solução poderia pegar x*i* e ¬x*i* juntos, e uma fórmula insatisfatível poderia virar instância "sim". Apenas k = n′ força exatamente uma escolha por variável.
 
 **E se uma variável não aparece em nenhuma cláusula?**
-Ela ainda tem seu par {x*i*, ¬x*i*}, que consome um elemento do orçamento. Qualquer valor serve para ela, e a redução continua correta. (Sobre o efeito disso no tamanho da saída, veja a seção 13.4.)
+Ela não ganha par e não consome orçamento: k conta só as variáveis que aparecem. Qualquer valor serve para ela (a `volta` dá Falso). Se ela ganhasse par, a redução continuaria correta, mas a saída deixaria de ser polinomial quando o cabeçalho declara muitas variáveis (seções 8 e 13.4).
+
+**Por que os oráculos de teste usam bibliotecas externas, se o enunciado pede código enxuto?**
+O enunciado permite bibliotecas externas **só** nos oráculos, e é só lá que elas aparecem: PySAT para classificar a fórmula e, opcionalmente, OR-Tools como segunda opinião. A redução, o verificador, a ida, a volta e o avaliador são Python puro. O resolvedor principal de Hitting Set é uma busca própria, com cerca de 30 linhas.
 
 **E se a mesma cláusula aparecer duas vezes?**
 O conjunto aparece duas vezes na família. Isso não muda nada: acertar uma cópia é acertar a outra.
@@ -486,10 +486,10 @@ O conjunto aparece duas vezes na família. Isso não muda nada: acertar uma cóp
 Porque a prova do sentido de volta é **construtiva**: ela diz exatamente como ler a atribuição a partir de H (x*i* verdadeira se e somente se o elemento de x*i* está em H).
 
 **Qual a complexidade de cada função?**
-`reduzir`: O(n + m). `verificar`: O(u + tamanho total da família). `ida`: O(n). `volta`: O(n + |H|). `avaliarFormula`: O(n + m). Os resolvedores dos oráculos são exponenciais no pior caso.
+`reduzir`: O(m log m) (linear sem a ordenação de V′). `verificar`: O(k + tamanho total da família); um certificado com mais de k itens é rejeitado em O(1). `ida`: O(n). `volta`: O(n + |H|). `avaliarFormula`: O(n + m). Os resolvedores dos oráculos são exponenciais no pior caso.
 
 **Qual a relação com Vertex Cover?**
-Vertex Cover é o caso particular de Hitting Set com conjuntos de 2 elementos. A redução clássica 3-SAT ≤p Vertex Cover usa arestas para as variáveis e triângulos para as cláusulas; a nossa troca cada triângulo por um único conjunto de 3 elementos, o que dispensa as arestas que ligam o triângulo aos literais e deixa k = n em vez de n + 2m.
+Vertex Cover é o caso particular de Hitting Set com conjuntos de 2 elementos. A redução clássica 3-SAT ≤p Vertex Cover usa arestas para as variáveis e triângulos para as cláusulas; a nossa troca cada triângulo por um único conjunto de 3 elementos, o que dispensa as arestas que ligam o triângulo aos literais e deixa k = n′ em vez de n + 2m.
 
 ## 15. Glossário
 
@@ -522,11 +522,11 @@ Vertex Cover é o caso particular de Hitting Set com conjuntos de 2 elementos. A
   - seção 34.3, "NP-completeness and reducibility" (Lema 34.3 e Figura 34.5);
   - seção 34.4, "NP-completeness proofs" (Lema 34.8, método de cinco passos, definição de 3-CNF, Teorema 34.10, exercício 34.4-7);
   - seção 34.5, "NP-complete problems" (3-CNF-SAT para CLIQUE e Vertex Cover, observações após o Teorema 34.11);
-  - seção 35.3, "The set-covering problem" (GREEDY-SET-COVER e Teorema 35.4).
+  - seção 35.3, "The set-covering problem" (cobertura por conjuntos, o dual do Hitting Set, e por que o guloso não é exato).
 - M. Sipser. *Introdução à Teoria da Computação*. Capítulo 7, "Complexidade de tempo". Teorema de Cook e Levin e reduções a partir de 3-SAT.
 - J. Kleinberg, É. Tardos. *Algorithm Design*. Capítulo 8, "NP and Computational Intractability". Reduções a partir de 3-SAT com "gadgets" de variável e de cláusula.
-- M. R. Garey, D. S. Johnson. *Computers and Intractability: A Guide to the Theory of NP-Completeness*. W. H. Freeman, 1979. Catálogo em que Hitting Set aparece entre os problemas NP-completos de conjuntos e partições.
-- R. M. Karp. "Reducibility among Combinatorial Problems". Em *Complexity of Computer Computations*, Plenum Press, 1972, páginas 85 a 103. Mostra 21 problemas NP-completos, incluindo Hitting Set.
+- M. R. Garey, D. S. Johnson. *Computers and Intractability: A Guide to the Theory of NP-Completeness*. W. H. Freeman, 1979. Catálogo em que Hitting Set aparece entre os problemas NP-completos de conjuntos e partições (problema SP8), na versão do enunciado.
+- R. M. Karp. "Reducibility among Combinatorial Problems". Em *Complexity of Computer Computations*, Plenum Press, 1972, páginas 85 a 103. Mostra 21 problemas NP-completos, entre eles uma variante de Hitting Set em que cada conjunto deve ser intersectado em exatamente um elemento.
 - M. Cygan e outros. *Parameterized Algorithms*. Springer, 2015. Capítulo 3, "Bounded Search Trees": a técnica de ramificação usada no nosso resolvedor de Hitting Set.
 
 ### Notas de aula e materiais na internet
@@ -539,7 +539,6 @@ Vertex Cover é o caso particular de Hitting Set com conjuntos de 2 elementos. A
 - Chan, Har-Peled e Hassanieh (Universidade de Illinois), slides de NP-completude e Cook-Levin: <https://courses.physics.illinois.edu/cs374/fa2020/slides/24_npc.pdf>
 - Michael Sipser, Instituto de Tecnologia de Massachusetts, aula em vídeo "Cook-Levin Theorem": <https://ocw.mit.edu/courses/18-404j-theory-of-computation-fall-2020/resources/lecture-16-cook-levin-theorem/>
 - Steven Skiena (Universidade Stony Brook), aula com o exercício "Hitting Set é NP-completo": <https://www3.cs.stonybrook.edu/%7Eskiena/373/videos/pdf/L22.pdf>
-- Universidade de Freiburg, solução de exercício "Vertex Cover ≤p Hitting Set": <https://ac.informatik.uni-freiburg.de/teaching/ss_24/tcs_bridging/solutions/solution_09.pdf>
 - Artigo "On the Complexity of Local Search for Weighted Standard Set Problems", arXiv 1004.0871 (usa a mesma construção: um conjunto {x, ¬x} por variável e um conjunto de literais por cláusula): <https://arxiv.org/pdf/1004.0871>
 - Formato DIMACS CNF, especificação original: <https://cs.ubc.ca/~babic/doc/dimacs_cnf.pdf>
 - PySAT (Ignatiev, Morgado e Marques-Silva), documentação dos resolvedores: <https://pysathq.github.io/docs/html/api/solvers.html>

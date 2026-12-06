@@ -1,0 +1,7 @@
+c O cabecalho declara 6 variaveis, mas so x1, x2, x3 e x5 aparecem nas clausulas.
+c A reducao cria pares so para as variaveis que aparecem (k = 4, nao 6),
+c para que a saida nao cresca com variaveis declaradas e nao usadas.
+p cnf 6 3
+1 -2 3 0
+-1 2 5 0
+-3 -5 2 0

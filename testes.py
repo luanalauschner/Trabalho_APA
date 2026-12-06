@@ -14,7 +14,8 @@ Para CADA fórmula φ, executa o protocolo:
 
 Também roda algumas checagens do próprio verificar: pela definição de algoritmo de verificação
 do Cormen (seção 34.2), nenhum certificado errado pode enganá-lo.
-E confere que a instância gerada tem o tamanho previsto (u = 2n, n + m conjuntos, k = n).
+E confere que a instância gerada tem o tamanho previsto (u = 2n, n' + m conjuntos e k = n',
+em que n' é o número de variáveis que aparecem em alguma cláusula).
 
 Como rodar:
     python testes.py                         # 20 fórmulas aleatórias + exemplos fixos
@@ -32,14 +33,16 @@ import csv
 import glob
 import os
 import random
+import shutil
 import sys
+import tempfile
 import time
 
 from sat3 import carregarInstancia, salvarInstancia, avaliarFormula
 from hitting_set import reduzir, verificar, ida, volta
 from gerador import gerarFormula3CNF
 from oraculos import (resolverSAT, resolverHittingSet, resolverHittingSetCPSAT,
-                      PYSAT_DISPONIVEL, ORTOOLS_DISPONIVEL)
+                      ORTOOLS_DISPONIVEL)
 
 PASTA = os.path.dirname(os.path.abspath(__file__))
 
@@ -96,6 +99,47 @@ def checagensDoVerificador() -> list[str]:
     return falhas
 
 
+def checagensDoLeitorEDaReducao() -> list[str]:
+    """carregarInstancia precisa aceitar o formato DIMACS e recusar arquivos malformados;
+    reduzir precisa ter saída pequena mesmo quando o cabeçalho declara variáveis não usadas."""
+    falhas = []
+    casos = [
+        ("p cnf 3 1\n1 -2 3 0\n", (3, [[1, -2, 3]]), "arquivo simples"),
+        ("c comentário\np cnf 3 2\n1 2\n3 0 -1 -2 -3 0\n", (3, [[1, 2, 3], [-1, -2, -3]]),
+         "cláusula em várias linhas e duas cláusulas na mesma linha"),
+        ("p cnf 3 1\n1 2 3 0\n%\n0\n\n", (3, [[1, 2, 3]]), "final no estilo SATLIB"),
+        ("1 2 3 0\n", None, "sem cabeçalho"),
+        ("p cnf 3 2\n1 2 3 0\n", None, "número de cláusulas diferente do declarado"),
+        ("p cnf 3 1\n1 2 4 0\n", None, "variável fora do intervalo"),
+        ("p cnf 3 1\n0\n", None, "cláusula vazia"),
+        ("p cnf 3 1\n1 2 x 0\n", None, "token que não é número"),
+        ("p cnf -2 0\n", None, "número de variáveis negativo"),
+        ("p cnf 3 1\np cnf 9 1\n1 2 3 0\n", None, "cabeçalho duplicado"),
+        ("1 2 3 0\np cnf 3 1\n", None, "cláusula antes do cabeçalho"),
+        ("p cnf 3 1\n1 -1 2 0\n", None, "variável repetida (modo estrito)"),
+    ]
+    pasta = tempfile.mkdtemp()
+    try:
+        for indice, (texto, esperado, descricao) in enumerate(casos):
+            caminho = os.path.join(pasta, f"caso{indice}.cnf")
+            with open(caminho, "w", encoding="utf-8") as f:
+                f.write(texto)
+            try:
+                obtido = carregarInstancia(caminho)
+            except ValueError:
+                obtido = None
+            if obtido != esperado:
+                falhas.append(f"carregarInstancia: {descricao}: esperado {esperado}, obtido {obtido}")
+    finally:
+        shutil.rmtree(pasta, ignore_errors=True)
+
+    # Um milhão de variáveis declaradas, só três usadas: a saída não pode crescer com n.
+    u, familia, k = reduzir((10**6, [[1, -2, 3]]))
+    if not (u == 2 * 10**6 and k == 3 and familia == [[0, 1], [2, 3], [4, 5], [0, 3, 4]]):
+        falhas.append(f"reduzir com variáveis não usadas: saída inesperada (k={k}, {len(familia)} conjuntos)")
+    return falhas
+
+
 def testarFormula(caminho: str) -> dict:
     """Aplica os passos 1 a 6 a uma fórmula e devolve um dicionário com os resultados."""
     # estrito=False: aceita também a definição de 3-CNF do Cormen (três literais distintos).
@@ -116,10 +160,13 @@ def testarFormula(caminho: str) -> dict:
     u, familia, k = instancia
     r["u"], r["conjuntos"], r["k"] = u, len(familia), k
     # Checagem do tamanho da saída (Cormen, seção 34.1: tempo polinomial se mede pelo
-    # tamanho da codificação). A instância gerada deve ter exatamente u = 2n elementos,
-    # n + m conjuntos, 2n + 3m números listados e k = n, ou seja, tamanho linear na entrada.
-    r["tamanho_ok"] = (u == 2 * n and len(familia) == n + len(clausulas) and k == n
-                       and sum(len(s) for s in familia) == 2 * n + 3 * len(clausulas))
+    # tamanho da codificação). Com n' = número de variáveis que aparecem em alguma cláusula,
+    # a instância deve ter u = 2n, n' + m conjuntos, 2n' + 3m números listados e k = n',
+    # ou seja, tamanho linear na entrada (n' ≤ 3m).
+    n_usadas = len({abs(l) for c in clausulas for l in c})
+    m = len(clausulas)
+    r["tamanho_ok"] = (u == 2 * n and len(familia) == n_usadas + m and k == n_usadas
+                       and sum(len(s) for s in familia) == 2 * n_usadas + 3 * m)
 
     # Passo 3: resolver o Hitting Set de forma exata (busca própria) e, se houver, CP-SAT
     t0 = time.perf_counter()
@@ -149,12 +196,14 @@ def testarFormula(caminho: str) -> dict:
 
     # Passo 6: volta, conferida pelo avaliador independente.
     # Aplicamos a volta a TODAS as soluções que os resolvedores acharam (busca própria e
-    # CP-SAT), pois a volta tem de funcionar para QUALQUER solução válida.
+    # CP-SAT), pois a volta tem de funcionar para QUALQUER solução válida. Uma solução que
+    # o verificar rejeita é um erro do resolvedor e reprova o teste (não é descartada).
     solucoes_encontradas = [s for s in (solucao, solucao_cpsat) if isinstance(s, list)]
     if solucoes_encontradas:
         r["volta_ok"] = all(
-            avaliarFormula(n, clausulas, volta(n, clausulas, instancia, s))
-            for s in solucoes_encontradas if verificar(instancia, s)
+            verificar(instancia, s)
+            and avaliarFormula(n, clausulas, volta(n, clausulas, instancia, s))
+            for s in solucoes_encontradas
         )
     else:
         r["volta_ok"] = "n/a"                    # instância "não": não há solução para traduzir
@@ -181,7 +230,13 @@ def main() -> int:
     analisador.add_argument("--arquivo", action="append", help="testa só este arquivo .cnf (pode repetir)")
     argumentos = analisador.parse_args()
 
-    print("Oráculo de satisfatibilidade:", "PySAT (Glucose 4)" if PYSAT_DISPONIVEL else "busca DPLL própria (PySAT não instalada)")
+    # A tabela usa caracteres como "φ". No Windows, com a saída redirecionada para arquivo,
+    # o Python usaria a codificação cp1252 e pararia com UnicodeEncodeError; forçamos UTF-8.
+    # (IDLE e Jupyter usam uma saída sem reconfigure; nesses casos, não mexemos nela.)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+
+    print("Oráculo de satisfatibilidade: PySAT (Glucose 4)")
     print("Oráculo de Hitting Set: busca própria com poda" + (" + OR-Tools CP-SAT" if ORTOOLS_DISPONIVEL else " (OR-Tools não instalado)"))
     print()
 
@@ -189,6 +244,11 @@ def main() -> int:
     print("Checagens do verificador:", "OK" if not falhas_verificador else "FALHOU")
     for f in falhas_verificador:
         print("   -", f)
+    falhas_leitor = checagensDoLeitorEDaReducao()
+    print("Checagens do leitor e da redução:", "OK" if not falhas_leitor else "FALHOU")
+    for f in falhas_leitor:
+        print("   -", f)
+    falhas_checagens = falhas_verificador + falhas_leitor
     print()
 
     if argumentos.arquivo:
@@ -236,7 +296,7 @@ def main() -> int:
     print(f"Fórmulas testadas: {total}  (satisfatíveis: {satisfativeis}, insatisfatíveis: {total - satisfativeis})")
     print(f"Passaram em todas as checagens: {passaram}/{total}")
     print("Resultados gravados em resultados/resultados.csv e resultados/resultados.md")
-    tudo_ok = passaram == total and not falhas_verificador
+    tudo_ok = passaram == total and not falhas_checagens
     print("RESULTADO FINAL:", "TODOS OS TESTES PASSARAM" if tudo_ok else "HÁ FALHAS")
     return 0 if tudo_ok else 1
 

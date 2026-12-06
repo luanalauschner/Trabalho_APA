@@ -60,21 +60,39 @@ def carregarInstancia(arquivo: str, estrito: bool = True) -> tuple[int, list[lis
     atual: list[int] = []    # literais da cláusula que está sendo lida (pode ocupar várias linhas)
 
     with open(arquivo, "r", encoding="utf-8") as f:
-        for linha in f:
+        for numero_linha, linha in enumerate(f, start=1):
             linha = linha.strip()
-            if not linha or linha.startswith("c") or linha.startswith("%"):
-                # Linha vazia, comentário, ou o "%" que alguns arquivos antigos usam no final.
-                continue
+            if not linha or linha.startswith("c"):
+                continue                       # linha vazia ou comentário
+            if linha.startswith("%"):
+                # Arquivos antigos (por exemplo, os da SATLIB) terminam com "%" e uma linha "0".
+                # Tudo a partir do "%" é ignorado; sem isso, o "0" viraria uma cláusula vazia.
+                break
             if linha.startswith("p"):
+                if n is not None:
+                    raise ValueError(f"Linha {numero_linha}: a linha 'p cnf' aparece duas vezes.")
+                if clausulas or atual:
+                    raise ValueError(f"Linha {numero_linha}: a linha 'p cnf' precisa vir antes das cláusulas.")
                 partes = linha.split()
-                if len(partes) != 4 or partes[1] != "cnf":
-                    raise ValueError(f"Linha de problema inválida: {linha!r}")
+                if (len(partes) != 4 or partes[0] != "p" or partes[1] != "cnf"
+                        or not all(_ehInteiroNaoNegativo(p) for p in partes[2:])):
+                    raise ValueError(
+                        f"Linha {numero_linha}: linha de problema inválida {linha!r}; "
+                        f"o formato é 'p cnf <variáveis> <cláusulas>', com dois inteiros não negativos."
+                    )
                 n = int(partes[2])
                 m_declarado = int(partes[3])
                 continue
+            if n is None:
+                raise ValueError(f"Linha {numero_linha}: cláusula antes da linha 'p cnf'.")
             # Linha com números: acumulamos literais até encontrar o 0, que fecha a cláusula.
             for token in linha.split():
-                literal = int(token)
+                try:
+                    literal = int(token)
+                except ValueError:
+                    raise ValueError(
+                        f"Linha {numero_linha}: {token!r} não é um literal (número inteiro)."
+                    ) from None
                 if literal == 0:
                     clausulas.append(atual)
                     atual = []
@@ -85,7 +103,7 @@ def carregarInstancia(arquivo: str, estrito: bool = True) -> tuple[int, list[lis
         clausulas.append(atual)
     if n is None:
         raise ValueError("Arquivo sem a linha 'p cnf <variáveis> <cláusulas>'.")
-    if m_declarado is not None and m_declarado != len(clausulas):
+    if m_declarado != len(clausulas):
         raise ValueError(
             f"O cabeçalho declara {m_declarado} cláusulas, mas o arquivo tem {len(clausulas)}."
         )
@@ -107,6 +125,11 @@ def carregarInstancia(arquivo: str, estrito: bool = True) -> tuple[int, list[lis
             raise ValueError(f"A cláusula {indice} ({clausula}) usa variável fora de 1..{n}.")
 
     return n, clausulas
+
+
+def _ehInteiroNaoNegativo(texto: str) -> bool:
+    """True se o texto é um número inteiro sem sinal, como "0" ou "42"."""
+    return texto.isdigit()
 
 
 # O enunciado escreve o nome com acento ("carregarInstância"). Python aceita acentos em
@@ -147,10 +170,3 @@ def avaliarFormula(n: int, clausulas: list[list[int]], atribuicao: dict[int, boo
         any(valorDoLiteral(literal, atribuicao) for literal in clausula)
         for clausula in clausulas
     )
-
-
-def formulaComoTexto(clausulas: list[list[int]]) -> str:
-    """Escreve a fórmula de forma legível, por exemplo (x1 ∨ ¬x2 ∨ x3) ∧ (...)."""
-    def literal_texto(l: int) -> str:
-        return f"x{l}" if l > 0 else f"¬x{-l}"
-    return " ∧ ".join("(" + " ∨ ".join(literal_texto(l) for l in c) + ")" for c in clausulas)
