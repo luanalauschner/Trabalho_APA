@@ -1,29 +1,23 @@
 """
-testes.py — Harness (bancada) de testes da seção 4.2 do enunciado.
+testes.py — Bateria de testes da seção 4.2.
 
-Para CADA fórmula φ, executa o protocolo:
-  1. Classificar φ com um resolvedor de satisfatibilidade (PySAT): satisfatível ou não.
-  2. Reduzir: I = reduzir(φ).
-  3. Resolver I de forma exata com um resolvedor de Hitting Set (busca própria com poda;
-     e, se o OR-Tools estiver instalado, também com o CP-SAT, como segunda opinião).
-  4. Equivalência: o resolvedor do alvo diz "sim"  <=>  φ é satisfatível
-     (inclui o caso insatisfatível, em que o alvo tem de dizer "não").
-  5. Ida: se φ é satisfatível, ida(atribuição do resolvedor) precisa ser aceita por verificar.
-  6. Volta: se I tem solução, volta(solução do resolvedor) precisa satisfazer φ, conferido
-     pelo AVALIADOR INDEPENDENTE avaliarFormula (que não usa nada da redução).
+Para cada fórmula φ:
+1. Classifica φ como satisfatível ou não usando PySAT.
+2. Gera a instância reduzida: I = reduzir(φ).
+3. Resolve I de forma exata para Hitting Set (busca com poda; usa CP-SAT via OR-Tools como segunda opinião se disponível).
+4. Checa equivalência: o alvo aceita <=> φ é satisfatível (inclusive quando ambos devem rejeitar).
+5. Checa a ida: se φ for satisfatível, ida(atribuição) tem de passar em verificar.
+6. Checa a volta: se I tiver solução, volta(solução) tem de satisfazer φ segundo avaliarFormula (independente da redução).
 
-Também roda algumas checagens do próprio verificar: pela definição de algoritmo de verificação
-do Cormen (seção 34.2), nenhum certificado errado pode enganá-lo.
-E confere que a instância gerada tem o tamanho previsto (u = 2n, n' + m conjuntos e k = n',
-em que n' é o número de variáveis que aparecem em alguma cláusula).
+Também valida se verificar rejeita certificados inválidos e se a instância respeita u = 2n, n' + m conjuntos e k = n' (onde n' é o número de variáveis presentes em alguma cláusula).
 
-Como rodar:
+Uso:
     python testes.py                         # 20 fórmulas aleatórias + exemplos fixos
     python testes.py --quantidade 40 --semente 123
     python testes.py --arquivo instancias/exemplos/insatisfativel_8_clausulas.cnf
 
-Saídas: tabela no terminal e os arquivos resultados/resultados.csv e resultados/resultados.md.
-O programa termina com código 0 se tudo passou e 1 se alguma checagem falhou.
+Saídas: tabela no terminal, resultados/resultados.csv e resultados/resultados.md.
+Código de saída: 0 se tudo passar, 1 se houver falha.
 """
 
 from __future__ import annotations
@@ -142,8 +136,6 @@ def checagensDoLeitorEDaReducao() -> list[str]:
 
 def testarFormula(caminho: str) -> dict:
     """Aplica os passos 1 a 6 a uma fórmula e devolve um dicionário com os resultados."""
-    # estrito=False: aceita também a definição de 3-CNF do Cormen (três literais distintos).
-    # As fórmulas aleatórias já seguem a convenção mais rígida do enunciado.
     n, clausulas = carregarInstancia(caminho, estrito=False)
     r = {"arquivo": os.path.relpath(caminho, PASTA).replace(os.sep, "/"), "n": n, "m": len(clausulas)}
 
@@ -159,8 +151,7 @@ def testarFormula(caminho: str) -> dict:
     r["tempo_reducao_s"] = time.perf_counter() - t0
     u, familia, k = instancia
     r["u"], r["conjuntos"], r["k"] = u, len(familia), k
-    # Checagem do tamanho da saída (Cormen, seção 34.1: tempo polinomial se mede pelo
-    # tamanho da codificação). Com n' = número de variáveis que aparecem em alguma cláusula,
+    # Checagem do tamanho da saída , com n' = número de variáveis que aparecem em alguma cláusula,
     # a instância deve ter u = 2n, n' + m conjuntos, 2n' + 3m números listados e k = n',
     # ou seja, tamanho linear na entrada (n' ≤ 3m).
     n_usadas = len({abs(l) for c in clausulas for l in c})
@@ -187,12 +178,11 @@ def testarFormula(caminho: str) -> dict:
     if r["cpsat_sim"] != "-":
         r["equivalencia_ok"] = r["equivalencia_ok"] and (r["cpsat_sim"] == satisfativel)
 
-    # Passo 5: ida
     if satisfativel:
         solucao_ida = ida(n, clausulas, instancia, atribuicao)
         r["ida_ok"] = verificar(instancia, solucao_ida)
     else:
-        r["ida_ok"] = "n/a"                      # não há atribuição para traduzir
+        r["ida_ok"] = "n/a"                     
 
     # Passo 6: volta, conferida pelo avaliador independente.
     # Aplicamos a volta a TODAS as soluções que os resolvedores acharam (busca própria e
@@ -231,8 +221,7 @@ def main() -> int:
     argumentos = analisador.parse_args()
 
     # A tabela usa caracteres como "φ". No Windows, com a saída redirecionada para arquivo,
-    # o Python usaria a codificação cp1252 e pararia com UnicodeEncodeError; forçamos UTF-8.
-    # (IDLE e Jupyter usam uma saída sem reconfigure; nesses casos, não mexemos nela.)
+    # o Python usaria a codificação cp1252 e pararia com UnicodeEncodeError, além disso forçamos UTF-8.
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
 

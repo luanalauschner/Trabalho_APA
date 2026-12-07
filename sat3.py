@@ -108,7 +108,7 @@ def carregarInstancia(arquivo: str, estrito: bool = True) -> tuple[int, list[lis
             f"O cabeçalho declara {m_declarado} cláusulas, mas o arquivo tem {len(clausulas)}."
         )
 
-    # Conferência da definição escolhida (ver docstring), e de que as variáveis estão em 1..n.
+    # Conferência da definição escolhida que confere o docstring, e de que as variáveis estão em 1..n.
     for indice, clausula in enumerate(clausulas):
         variaveis = [abs(l) for l in clausula]
         if len(clausula) != 3 or len(set(clausula)) != 3:
@@ -131,11 +131,7 @@ def _ehInteiroNaoNegativo(texto: str) -> bool:
     """True se o texto é um número inteiro sem sinal, como "0" ou "42"."""
     return texto.isdigit()
 
-
-# O enunciado escreve o nome com acento ("carregarInstância"). Python aceita acentos em
-# nomes, então oferecemos os dois nomes, que apontam para a mesma função.
 carregarInstância = carregarInstancia
-
 
 def salvarInstancia(arquivo: str, n: int, clausulas: list[list[int]], comentario: str = "") -> None:
     """Grava a fórmula no formato DIMACS CNF (o mesmo formato que carregarInstancia lê)."""

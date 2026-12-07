@@ -1,16 +1,9 @@
 """
-gerador.py — Gera fórmulas 3-SAT aleatórias (convenção do enunciado: três literais por
-cláusula, sobre três variáveis distintas).
-
 Modelo aleatório usado (o "modelo uniforme" clássico de 3-SAT aleatório):
   para cada uma das m cláusulas,
     * sorteia 3 variáveis distintas entre x1..xn;
     * para cada uma, sorteia com probabilidade 1/2 se ela aparece negada ou não.
 
-Curiosidade útil para os testes (transição de fase): quando a razão m/n (cláusulas por
-variável) passa de aproximadamente 4,26, as fórmulas aleatórias passam a ser quase sempre
-INSATISFATÍVEIS; bem abaixo disso, quase sempre SATISFATÍVEIS. Por isso o conjunto de testes
-mistura razões baixas e altas: assim testamos os dois casos (respostas "sim" e "não").
 
 Uso pela linha de comando (opcional):
     python gerador.py 8 30 instancias/minha.cnf --semente 7
@@ -48,6 +41,6 @@ if __name__ == "__main__":
     cls = gerarFormula3CNF(argumentos.n, argumentos.m, g)
     salvarInstancia(argumentos.saida, argumentos.n, cls,
                     f"3-SAT aleatoria: n={argumentos.n}, m={argumentos.m}, semente={argumentos.semente}")
-    if hasattr(sys.stdout, "reconfigure"):     # IDLE e Jupyter não têm reconfigure
+    if hasattr(sys.stdout, "reconfigure"):   
         sys.stdout.reconfigure(encoding="utf-8")   # evita erro de codificação no Windows
     print(f"Fórmula gravada em {argumentos.saida}")

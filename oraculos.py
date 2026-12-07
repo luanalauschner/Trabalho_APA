@@ -47,16 +47,6 @@ def resolverSAT(n: int, clausulas: list[list[int]]):
 def resolverHittingSet(instancia):
     """Devolve uma lista H com |H| ≤ k que acerta todos os conjuntos, ou None se não existir.
 
-    ALGORITMO (árvore de busca limitada, técnica clássica para Hitting Set com conjuntos
-    pequenos; ver Cygan et al., "Parameterized Algorithms", capítulo 3):
-      * Se todos os conjuntos já foram acertados -> achamos uma solução.
-      * Se o orçamento acabou (k = 0) e ainda há conjunto não acertado -> beco sem saída.
-      * Senão, pegamos um conjunto S ainda não acertado. QUALQUER solução precisa conter
-        algum elemento de S. Então ramificamos: para cada e em S, colocamos e em H,
-        gastamos 1 do orçamento e continuamos recursivamente.
-      Escolhemos sempre o MENOR conjunto não acertado, para ter menos ramos.
-      Com conjuntos de tamanho no máximo 3, a árvore tem no máximo 3^k folhas.
-
     PODA (cota inferior): se encontramos t conjuntos não acertados que são DISJUNTOS entre
     si, toda solução precisa de pelo menos t elementos novos (um para cada). Se t for maior
     que o orçamento restante, cortamos o ramo sem explorá-lo.
@@ -96,7 +86,7 @@ def resolverHittingSet(instancia):
 
 
 # ========================================================================================
-# 3) Segunda opinião (opcional): OR-Tools CP-SAT
+# 3) Segunda opinião: OR-Tools CP-SAT
 # ========================================================================================
 try:
     from ortools.sat.python import cp_model
